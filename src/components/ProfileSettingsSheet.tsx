@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import type { Book, Language, UserProfile } from '../types/models';
 import { getTranslations } from '../i18n/translations';
 import {
@@ -66,6 +67,9 @@ export const ProfileSettingsSheet: React.FC<ProfileSettingsSheetProps> = ({
   const [avatarColor, setAvatarColor] = useState(profile.avatarColor);
   const [readingGoal, setReadingGoal] = useState(String(profile.readingGoalPerYear));
   const [updateCheckStatus, setUpdateCheckStatus] = useState<string | null>(null);
+  const [backupFeedback, setBackupFeedback] = useState<string | null>(null);
+  const [showPasteImport, setShowPasteImport] = useState(false);
+  const [pasteJson, setPasteJson] = useState('');
 
   const handleManualUpdateCheck = async () => {
     setUpdateCheckStatus(language === 'de' ? 'Prüfe GitHub Releases…' : 'Checking GitHub Releases…');
@@ -94,15 +98,71 @@ export const ProfileSettingsSheet: React.FC<ProfileSettingsSheetProps> = ({
     onClose();
   };
 
-  const handleExport = () => {
+  const handleExport = async () => {
+    const filename = `exlibris-backup-${new Date().toISOString().slice(0, 10)}.json`;
     const payload = JSON.stringify({ profile, books }, null, 2);
-    const blob = new Blob([payload], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `exlibris-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const isDe = language === 'de';
+
+    // 1. On mobile / Android WebView: use native Share Sheet (file first, then text)
+    if (typeof navigator.share === 'function') {
+      try {
+        const file = new File([payload], filename, { type: 'application/json' });
+        if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+          await navigator.share({ title: 'ExLibris Backup', files: [file] });
+          setBackupFeedback(isDe ? 'Backup wurde geteilt / gespeichert!' : 'Backup shared / saved!');
+          return;
+        }
+      } catch (err) {
+        if ((err as Error)?.name === 'AbortError') return;
+      }
+
+      if (Capacitor.isNativePlatform()) {
+        try {
+          await navigator.share({ title: filename, text: payload });
+          setBackupFeedback(isDe ? 'Backup wurde über Teilen exportiert!' : 'Backup exported via Share!');
+          return;
+        } catch (err) {
+          if ((err as Error)?.name === 'AbortError') return;
+        }
+      }
+    }
+
+    // 2. Desktop / standard browser file download
+    if (!Capacitor.isNativePlatform()) {
+      try {
+        const blob = new Blob([payload], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        setBackupFeedback(isDe ? `Datei ${filename} heruntergeladen!` : `Downloaded ${filename}!`);
+        return;
+      } catch {
+        // fall through to clipboard fallback
+      }
+    }
+
+    // 3. Universal fallback (works on every Android WebView): copy JSON to clipboard
+    try {
+      await navigator.clipboard.writeText(payload);
+      setBackupFeedback(
+        isDe
+          ? 'Backup als JSON in die Zwischenablage kopiert! Du kannst es z. B. in Notizen sichern und später über „JSON einfügen“ wiederherstellen.'
+          : 'Backup JSON copied to clipboard! Save it in Notes and restore later via "Paste JSON".'
+      );
+    } catch {
+      setShowPasteImport(true);
+      setPasteJson(payload);
+      setBackupFeedback(
+        isDe
+          ? 'Dein Backup-Text steht unten im Feld zum Kopieren bereit.'
+          : 'Your backup text is ready below to copy.'
+      );
+    }
   };
 
   const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -112,15 +172,41 @@ export const ProfileSettingsSheet: React.FC<ProfileSettingsSheetProps> = ({
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result));
-        if (Array.isArray(parsed.books)) {
-          onImportBooks(parsed.books as Book[]);
+        const importedBooks = Array.isArray(parsed.books)
+          ? (parsed.books as Book[])
+          : Array.isArray(parsed)
+            ? (parsed as Book[])
+            : null;
+        if (importedBooks) {
+          onImportBooks(importedBooks);
           onClose();
         }
       } catch {
-        // ignore invalid json
+        setBackupFeedback(language === 'de' ? 'Ungültige JSON-Datei.' : 'Invalid JSON file.');
       }
     };
     reader.readAsText(file);
+  };
+
+  const handlePasteImportSubmit = () => {
+    try {
+      const parsed = JSON.parse(pasteJson.trim());
+      const importedBooks = Array.isArray(parsed.books)
+        ? (parsed.books as Book[])
+        : Array.isArray(parsed)
+          ? (parsed as Book[])
+          : null;
+      if (importedBooks) {
+        onImportBooks(importedBooks);
+        setShowPasteImport(false);
+        setPasteJson('');
+        onClose();
+      } else {
+        setBackupFeedback(language === 'de' ? 'Keine Bücher im JSON gefunden.' : 'No books found in JSON.');
+      }
+    } catch {
+      setBackupFeedback(language === 'de' ? 'Ungültiges JSON-Format.' : 'Invalid JSON format.');
+    }
   };
 
   return (
@@ -269,16 +355,59 @@ export const ProfileSettingsSheet: React.FC<ProfileSettingsSheetProps> = ({
         <WavyDivider style={{ margin: '18px 0' }} />
 
         {/* Backup Export / Import */}
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
-          <button type="button" className="m3-pill-btn tonal" onClick={handleExport}>
-            <Icon name="download" size={18} />
-            {t.profile.exportData}
-          </button>
-          <label className="m3-pill-btn outlined" style={{ cursor: 'pointer' }}>
-            <Icon name="upload" size={18} />
-            {t.profile.importData}
-            <input type="file" accept="application/json" onChange={handleImport} style={{ display: 'none' }} />
-          </label>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="m3-pill-btn tonal" onClick={handleExport}>
+              <Icon name="download" size={18} />
+              {t.profile.exportData}
+            </button>
+            <label className="m3-pill-btn outlined" style={{ cursor: 'pointer' }}>
+              <Icon name="upload" size={18} />
+              {t.profile.importData}
+              <input type="file" accept="application/json,.json" onChange={handleImport} style={{ display: 'none' }} />
+            </label>
+            <button
+              type="button"
+              className="m3-pill-btn ghost"
+              onClick={() => setShowPasteImport((s) => !s)}
+            >
+              <Icon name="content_paste" size={18} />
+              {language === 'de' ? 'JSON einfügen' : 'Paste JSON'}
+            </button>
+          </div>
+
+          {backupFeedback && (
+            <div
+              style={{
+                padding: '10px 14px',
+                borderRadius: 16,
+                background: 'var(--md-secondary-container)',
+                color: 'var(--md-on-secondary-container)',
+                fontSize: 12.5,
+                fontWeight: 600,
+                lineHeight: 1.4,
+              }}
+            >
+              {backupFeedback}
+            </div>
+          )}
+
+          {showPasteImport && (
+            <div className="m3-card-tonal" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <textarea
+                className="m3-input"
+                rows={4}
+                placeholder={language === 'de' ? 'Kopiertes JSON-Backup hier einfügen…' : 'Paste copied JSON backup here…'}
+                value={pasteJson}
+                onChange={(e) => setPasteJson(e.target.value)}
+                style={{ fontFamily: 'monospace', fontSize: 12 }}
+              />
+              <button type="button" className="m3-pill-btn primary" onClick={handlePasteImportSubmit}>
+                <Icon name="restore" size={18} />
+                {language === 'de' ? 'Backup wiederherstellen' : 'Restore backup'}
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Version & GitHub Update Check */}
