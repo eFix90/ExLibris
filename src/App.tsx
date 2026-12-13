@@ -11,8 +11,6 @@ import type {
 } from './types/models';
 import {
   createInitialUserProfile,
-  DEMO_FRIENDS_DIRECTORY,
-  generateStressTestBooks,
   INITIAL_STARTER_BOOKS,
 } from './data/demoData';
 import { formatText, getTranslations } from './i18n/translations';
@@ -82,7 +80,7 @@ export const App: React.FC = () => {
     loadJson<Book[]>(STORAGE_KEYS.books, INITIAL_STARTER_BOOKS)
   );
   const [friends, setFriends] = useState<FriendProfile[]>(() =>
-    loadJson<FriendProfile[]>(STORAGE_KEYS.friends, [DEMO_FRIENDS_DIRECTORY[0]])
+    loadJson<FriendProfile[]>(STORAGE_KEYS.friends, []).filter((f) => !f.isDemo)
   );
 
   const [activeTab, setActiveTab] = useState<NavTab>('shelf');
@@ -149,11 +147,6 @@ export const App: React.FC = () => {
     const names = Array.from(new Set(books.map((b) => b.shelfName).filter(Boolean)));
     return names.length > 0 ? names : ['Mein Regal'];
   }, [books]);
-
-  const hasStressBooks = useMemo(
-    () => books.some((b) => b.id.startsWith('stress-')),
-    [books]
-  );
 
   const filteredBooks = useMemo(() => {
     const q = searchText.trim().toLowerCase();
@@ -222,19 +215,6 @@ export const App: React.FC = () => {
       addedAt: new Date().toISOString(),
     };
     setBooks((prev) => [copy, ...prev]);
-  };
-
-  const handleToggleStressTest = () => {
-    if (hasStressBooks) {
-      setBooks((prev) => prev.filter((b) => !b.id.startsWith('stress-')));
-    } else {
-      const generated = generateStressTestBooks(500);
-      setBooks((prev) => [...prev, ...generated]);
-      setProfile((prev) => ({
-        ...prev,
-        shelfCustomization: { ...prev.shelfCustomization, shelfType: 'library' },
-      }));
-    }
   };
 
   const activeBookPool = selectedFriendContext ? selectedFriendContext.books : books;
@@ -470,27 +450,15 @@ export const App: React.FC = () => {
               · {t.shelf.tapBookHint}
             </span>
 
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className={`m3-chip ${arrangeMode ? 'active' : ''}`}
-                onClick={() => setArrangeMode((m) => !m)}
-                style={{ fontSize: 12, padding: '6px 12px' }}
-              >
-                <Icon name={arrangeMode ? 'check' : 'open_with'} size={16} />
-                {arrangeMode ? t.studio.arrangeDone : t.studio.arrangeButton}
-              </button>
-
-              <button
-                type="button"
-                className="m3-chip"
-                onClick={handleToggleStressTest}
-                style={{ fontSize: 12, padding: '6px 12px' }}
-              >
-                <Icon name={hasStressBooks ? 'cleaning_services' : 'local_library'} size={16} />
-                {hasStressBooks ? t.shelf.clearDemoBooks : t.shelf.addDemo500}
-              </button>
-            </div>
+            <button
+              type="button"
+              className={`m3-chip ${arrangeMode ? 'active' : ''}`}
+              onClick={() => setArrangeMode((m) => !m)}
+              style={{ fontSize: 12, padding: '6px 12px' }}
+            >
+              <Icon name={arrangeMode ? 'check' : 'open_with'} size={16} />
+              {arrangeMode ? t.studio.arrangeDone : t.studio.arrangeButton}
+            </button>
           </div>
 
           {/* Interactive Visual Bookshelf */}

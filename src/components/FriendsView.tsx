@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import type { Book, FriendProfile, Language, UserProfile } from '../types/models';
 import { formatText, getTranslations } from '../i18n/translations';
-import { DEMO_FRIENDS_DIRECTORY } from '../data/demoData';
 import { isFirebaseConfigured, lookupFriendByCodeInFirebase } from '../services/firebaseSync';
 import { BookshelfView } from './BookshelfView';
-import { Icon, WavyDivider } from './M3Expressive';
+import { Icon } from './M3Expressive';
 
 interface FriendsViewProps {
   language: Language;
@@ -29,8 +28,6 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [activeFriend, setActiveFriend] = useState<FriendProfile | null>(null);
-
-  const cloudReady = isFirebaseConfigured();
 
   const handleCopy = async () => {
     try {
@@ -61,24 +58,21 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
     if (!clean) return;
     setStatusMsg(null);
 
+    if (clean === profile.userCode.toUpperCase()) {
+      setStatusMsg(
+        language === 'de'
+          ? 'Das ist dein eigener User-Code.'
+          : 'That is your own User Code.'
+      );
+      return;
+    }
+
     if (friends.some((f) => f.userCode.toUpperCase() === clean)) {
       setStatusMsg(t.friends.alreadyFriend);
       return;
     }
 
-    // 1. Check demo directory first (for instant offline testing)
-    const demoMatch = DEMO_FRIENDS_DIRECTORY.find(
-      (f) => f.userCode.toUpperCase() === clean
-    );
-    if (demoMatch) {
-      onAddFriend(demoMatch);
-      setStatusMsg(formatText(t.friends.friendAdded, { name: demoMatch.displayName }));
-      setCodeInput('');
-      return;
-    }
-
-    // 2. Check Firebase Firestore if configured
-    if (cloudReady) {
+    if (isFirebaseConfigured()) {
       setSearching(true);
       const remoteFriend = await lookupFriendByCodeInFirebase(clean);
       setSearching(false);
@@ -90,10 +84,14 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
       }
     }
 
-    setStatusMsg(t.friends.friendNotFound);
+    setStatusMsg(
+      language === 'de'
+        ? 'Kein Nutzer mit diesem User-Code gefunden. Prüfe die Schreibweise und stelle sicher, dass dein Freund online war.'
+        : 'No user found for that User Code. Double-check the code and make sure your friend has synced.'
+    );
   };
 
-  // Visiting a friend's full personalized bookshelf!
+  // Visiting a friend's full personalized bookshelf
   if (activeFriend) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -137,6 +135,7 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
         <BookshelfView
           books={activeFriend.books}
           customization={activeFriend.shelfCustomization}
+          language={language}
           onSelectBook={(book) => onInspectFriendBook(book, activeFriend)}
           rowLabel={(num) => formatText(t.shelf.rowLabel, { num })}
         />
@@ -197,7 +196,7 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
           <input
             type="text"
             className="m3-input"
-            placeholder={t.friends.codePlaceholder}
+            placeholder="EXL-7K9M"
             value={codeInput}
             onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
             style={{ textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}
@@ -207,10 +206,6 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
             {t.friends.addButton}
           </button>
         </form>
-
-        <div style={{ fontSize: 12, color: 'var(--md-on-surface-variant)' }}>
-          {t.friends.demoCodesHint}
-        </div>
 
         {statusMsg && (
           <div
@@ -234,87 +229,73 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
           {formatText(t.friends.yourFriends, { count: friends.length })}
         </div>
 
-        {friends.map((friend) => (
+        {friends.length === 0 ? (
           <div
-            key={friend.uid}
             className="m3-card-tonal"
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 12,
-              flexWrap: 'wrap',
+              textAlign: 'center',
+              padding: '28px 16px',
+              color: 'var(--md-on-surface-variant)',
+              fontSize: 13.5,
+              lineHeight: 1.5,
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 200 }}>
-              <div
-                className="m3-expressive-avatar"
-                style={{ width: 52, height: 52, fontSize: 24, background: friend.avatarColor }}
-              >
-                {friend.avatarEmoji}
-              </div>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontWeight: 700, fontSize: 15 }}>{friend.displayName}</span>
-                  {friend.isDemo && (
-                    <span
-                      style={{
-                        fontSize: 10.5,
-                        fontWeight: 700,
-                        padding: '2px 8px',
-                        borderRadius: 99,
-                        background: 'var(--md-tertiary-container)',
-                        color: 'var(--md-on-surface)',
-                      }}
-                    >
-                      {t.friends.demoBadge}
-                    </span>
-                  )}
-                </div>
-                <div style={{ fontSize: 12.5, color: 'var(--md-on-surface-variant)', marginTop: 2 }}>
-                  {friend.userCode} · {formatText(t.shelf.booksCount, { count: friend.books.length })}
-                </div>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button
-                type="button"
-                className="m3-pill-btn primary"
-                onClick={() => setActiveFriend(friend)}
-              >
-                <Icon name="shelves" size={18} />
-                {t.friends.visitShelf}
-              </button>
-              <button
-                type="button"
-                className="m3-icon-btn"
-                title={t.friends.removeFriend}
-                onClick={() => onRemoveFriend(friend.uid)}
-              >
-                <Icon name="person_remove" size={19} />
-              </button>
+            <Icon name="group_add" size={32} style={{ color: 'var(--md-primary)', marginBottom: 8 }} />
+            <div>
+              {language === 'de'
+                ? 'Noch keine Freunde hinzugefügt. Teile deinen User-Code oder gib oben den Code eines Freundes ein.'
+                : 'No friends added yet. Share your User Code or enter a friend\'s code above.'}
             </div>
           </div>
-        ))}
+        ) : (
+          friends.map((friend) => (
+            <div
+              key={friend.uid}
+              className="m3-card-tonal"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 200 }}>
+                <div
+                  className="m3-expressive-avatar"
+                  style={{ width: 52, height: 52, fontSize: 24, background: friend.avatarColor }}
+                >
+                  {friend.avatarEmoji}
+                </div>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 15 }}>{friend.displayName}</div>
+                  <div style={{ fontSize: 12.5, color: 'var(--md-on-surface-variant)', marginTop: 2 }}>
+                    {friend.userCode} · {formatText(t.shelf.booksCount, { count: friend.books.length })}
+                  </div>
+                </div>
+              </div>
 
-        <WavyDivider style={{ margin: '6px 0' }} />
-
-        {/* Firebase Spark Cloud Status */}
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 12.5, color: 'var(--md-on-surface-variant)' }}>
-          <Icon
-            name={cloudReady ? 'cloud_done' : 'cloud_off'}
-            size={20}
-            style={{ color: cloudReady ? 'var(--md-secondary)' : 'var(--md-primary)', flexShrink: 0 }}
-          />
-          <div>
-            <div style={{ fontWeight: 700, color: 'var(--md-on-surface)' }}>
-              {t.friends.cloudStatusTitle}
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  className="m3-pill-btn primary"
+                  onClick={() => setActiveFriend(friend)}
+                >
+                  <Icon name="shelves" size={18} />
+                  {t.friends.visitShelf}
+                </button>
+                <button
+                  type="button"
+                  className="m3-icon-btn"
+                  title={t.friends.removeFriend}
+                  onClick={() => onRemoveFriend(friend.uid)}
+                >
+                  <Icon name="person_remove" size={19} />
+                </button>
+              </div>
             </div>
-            <div>{cloudReady ? t.friends.cloudConnected : t.friends.cloudOffline}</div>
-            {!cloudReady && <div style={{ marginTop: 3 }}>{t.friends.cloudHint}</div>}
-          </div>
-        </div>
+          ))
+        )}
       </div>
     </div>
   );

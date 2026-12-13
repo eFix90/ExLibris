@@ -18,13 +18,6 @@ interface IsbnScannerViewProps {
   onAddBooks: (books: Book[]) => void;
 }
 
-const SAMPLE_ISBNS = [
-  { label: 'Der kleine Prinz', isbn: '9783791504650' },
-  { label: '1984', isbn: '9780141036144' },
-  { label: 'Der Alchimist', isbn: '9783257237276' },
-  { label: 'Die Känguru-Chroniken', isbn: '9783548372570' },
-];
-
 export const IsbnScannerView: React.FC<IsbnScannerViewProps> = ({
   language,
   existingIsbns,
@@ -343,29 +336,6 @@ export const IsbnScannerView: React.FC<IsbnScannerViewProps> = ({
               {t.scanner.lookupButton}
             </button>
           </form>
-
-          {/* Quick Demo ISBN chips */}
-          <div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--md-on-surface-variant)', marginBottom: 8 }}>
-              {t.scanner.quickDemoTitle}
-            </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {SAMPLE_ISBNS.map((sample) => (
-                <button
-                  key={sample.isbn}
-                  type="button"
-                  className="m3-chip"
-                  onClick={() => {
-                    setQuery(sample.isbn);
-                    handleLookup(sample.isbn);
-                  }}
-                >
-                  <Icon name="qr_code_2" size={16} />
-                  {sample.label}
-                </button>
-              ))}
-            </div>
-          </div>
 
           {loading && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 6 }}>
