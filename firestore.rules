@@ -1,0 +1,36 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Nutzerprofile: Lesbar für angemeldete Nutzer (für User-Code-Suche & Freunde), schreibbar nur vom Besitzer
+    match /users/{userId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == userId;
+
+      // Bücherregal-Einträge: Besitzer darf alles; Freunde dürfen nicht-private Bücher lesen
+      match /books/{bookId} {
+        allow write: if request.auth != null && request.auth.uid == userId;
+        allow read: if request.auth != null && (
+          request.auth.uid == userId ||
+          (
+            resource.data.isPrivate != true &&
+            exists(/databases/$(database)/documents/users/$(userId)/friends/$(request.auth.uid))
+          )
+        );
+      }
+
+      // Freundesliste
+      match /friends/{friendUid} {
+        allow read, write: if request.auth != null && (
+          request.auth.uid == userId || request.auth.uid == friendUid
+        );
+      }
+    }
+
+    // Lookup-Tabelle von User-Code (z.B. EXL-7K9M) -> uid
+    match /userCodes/{code} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+  }
+}
