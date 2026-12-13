@@ -1,7 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <rect width="128" height="128" rx="34" fill="#B85C38"/>
-  <rect x="24" y="26" width="22" height="74" rx="5" fill="#F6EFE6"/>
-  <rect x="52" y="20" width="24" height="80" rx="5" fill="#E3B23C"/>
-  <rect x="82" y="32" width="22" height="68" rx="5" fill="#5D7B6F" transform="rotate(-6 93 66)"/>
-  <rect x="18" y="98" width="92" height="10" rx="5" fill="#4A2C2A"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="116" fill="#B85C38"/>
+  <!-- Open book (Material auto_stories style) -->
+  <g fill="#FFFFFF">
+    <!-- Left page -->
+    <path d="M244 176c-28-18-68-28-114-28-14 0-26 11-26 25v166c0 12 10 22 22 22 44 0 82 9 108 26 6 4 10 1 10-5V176z"/>
+    <!-- Right page -->
+    <path d="M268 176c28-18 68-28 114-28 14 0 26 11 26 25v166c0 12-10 22-22 22-44 0-82 9-108 26-6 4-10 1-10-5V176z"/>
+    <!-- Subtle outer page edges -->
+    <path d="M104 374c48 0 90 10 120 28 5 3 12-1 12-7v-10c-28-16-68-25-114-25-10 0-18 6-18 14z" fill-opacity="0.78"/>
+    <path d="M408 374c-48 0-90 10-120 28-5 3-12-1-12-7v-10c28-16 68-25 114-25 10 0 18 6 18 14z" fill-opacity="0.78"/>
+  </g>
 </svg>
