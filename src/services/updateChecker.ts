@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.0.5';
+export const APP_VERSION = '1.0.6';
 
 /**
  * GitHub repository in the format "owner/repo" used for in-app update checks.

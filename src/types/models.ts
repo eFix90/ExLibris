@@ -21,7 +21,7 @@ export type WallStyle =
   | 'linen'
   | 'cozyLights';
 
-export type ReadingStatus = 'unread' | 'reading' | 'finished' | 'wishlist';
+export type ReadingStatus = 'unread' | 'reading' | 'finished';
 
 export type SpineTexture = 'matte' | 'linen' | 'leather' | 'glossy' | 'vintage';
 
@@ -61,6 +61,7 @@ export interface Book {
   readingStatus: ReadingStatus;
   readingProgress: number; // 0..100
   rating: number; // 0..5
+  isFavorite?: boolean;
   notes: string;
   shelfName: string;
   isPrivate: boolean;

@@ -77,7 +77,10 @@ export const App: React.FC = () => {
     loadJson<UserProfile>(STORAGE_KEYS.profile, createInitialUserProfile())
   );
   const [books, setBooks] = useState<Book[]>(() =>
-    loadJson<Book[]>(STORAGE_KEYS.books, INITIAL_STARTER_BOOKS)
+    loadJson<Book[]>(STORAGE_KEYS.books, INITIAL_STARTER_BOOKS).map((b) =>
+      // Migrate any legacy 'wishlist' entries cleanly to 'unread'
+      (b.readingStatus as string) === 'wishlist' ? { ...b, readingStatus: 'unread' } : b
+    )
   );
   const [friends, setFriends] = useState<FriendProfile[]>(() =>
     loadJson<FriendProfile[]>(STORAGE_KEYS.friends, []).filter((f) => !f.isDemo)
@@ -85,9 +88,9 @@ export const App: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<NavTab>('shelf');
   const [searchText, setSearchText] = useState('');
-  const [statusFilter, setStatusFilter] = useState<ReadingStatus | 'all'>('all');
+  const [statusFilter, setStatusFilter] = useState<ReadingStatus | 'all' | 'favorites'>('all');
   const [shelfFilter, setShelfFilter] = useState<string>('all');
-  const [sortOption, setSortOption] = useState<SortOption>('recent');
+  const [sortOption, setSortOption] = useState<SortOption>('rating');
 
   const [selectedBook, setSelectedBook] = useState<Book | null>(null);
   const [selectedFriendContext, setSelectedFriendContext] = useState<FriendProfile | null>(null);
@@ -151,7 +154,11 @@ export const App: React.FC = () => {
   const filteredBooks = useMemo(() => {
     const q = searchText.trim().toLowerCase();
     const list = books.filter((b) => {
-      if (statusFilter !== 'all' && b.readingStatus !== statusFilter) return false;
+      if (statusFilter === 'favorites') {
+        if (!b.isFavorite) return false;
+      } else if (statusFilter !== 'all' && b.readingStatus !== statusFilter) {
+        return false;
+      }
       if (shelfFilter !== 'all' && b.shelfName !== shelfFilter) return false;
       if (q) {
         const hay = `${b.title} ${b.authors.join(' ')} ${b.isbn} ${b.shelfName}`.toLowerCase();
@@ -168,13 +175,22 @@ export const App: React.FC = () => {
           return (a.authors[0] ?? '').localeCompare(b.authors[0] ?? '');
         case 'pages':
           return b.pageCount - a.pageCount;
-        case 'rating':
-          return b.rating - a.rating;
         case 'color':
           return hexToHue(a.spine.backgroundColor) - hexToHue(b.spine.backgroundColor);
         case 'recent':
-        default:
           return b.addedAt.localeCompare(a.addedAt);
+        case 'rating':
+        default: {
+          // Favorites and 5-star books appear first, then 4, 3, 2, 1, 0 stars
+          const scoreA = a.isFavorite ? Math.max(5, a.rating) : a.rating;
+          const scoreB = b.isFavorite ? Math.max(5, b.rating) : b.rating;
+          if (scoreB !== scoreA) return scoreB - scoreA;
+          // Within the top tier (5 stars / favorites), gently prioritize explicit favorites
+          if (Boolean(b.isFavorite) !== Boolean(a.isFavorite)) {
+            return b.isFavorite ? 1 : -1;
+          }
+          return b.rating - a.rating || b.addedAt.localeCompare(a.addedAt);
+        }
       }
     });
   }, [books, searchText, statusFilter, shelfFilter, sortOption]);
@@ -202,15 +218,16 @@ export const App: React.FC = () => {
     setBooks((prev) => prev.filter((b) => b.id !== bookId));
   };
 
-  const handleAddFriendBookToWishlist = (friendBook: Book) => {
+  const handleCopyFriendBookToShelf = (friendBook: Book) => {
     const copy: Book = {
       ...friendBook,
-      id: `wish-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      readingStatus: 'wishlist',
+      id: `copy-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      readingStatus: 'unread',
       readingProgress: 0,
       rating: 0,
+      isFavorite: false,
       notes: '',
-      shelfName: language === 'de' ? 'Wunschliste' : 'Wishlist',
+      shelfName: friendBook.shelfName || (language === 'de' ? 'Mein Regal' : 'My Shelf'),
       isPrivate: false,
       addedAt: new Date().toISOString(),
     };
@@ -374,27 +391,27 @@ export const App: React.FC = () => {
                 className="m3-input"
                 value={sortOption}
                 onChange={(e) => setSortOption(e.target.value as SortOption)}
-                style={{ width: 'auto', minWidth: 140, cursor: 'pointer', fontWeight: 600 }}
+                style={{ width: 'auto', minWidth: 160, cursor: 'pointer', fontWeight: 600 }}
                 aria-label="Sort books"
               >
+                <option value="rating">{t.shelf.sortRating}</option>
                 <option value="recent">{t.shelf.sortRecent}</option>
                 <option value="title">{t.shelf.sortTitle}</option>
                 <option value="author">{t.shelf.sortAuthor}</option>
                 <option value="color">{t.shelf.sortColor}</option>
                 <option value="pages">{t.shelf.sortPages}</option>
-                <option value="rating">{t.shelf.sortRating}</option>
               </select>
             </div>
 
-            {/* Filter Chips: Status + Shelf Categories */}
+            {/* Filter Chips: Status + Favorites */}
             <div style={{ display: 'flex', gap: 7, overflowX: 'auto', paddingBottom: 2 }} className="no-scrollbar">
               {(
                 [
                   ['all', t.shelf.allStatus],
+                  ['favorites', t.shelf.statusFavorites],
                   ['reading', t.shelf.statusReading],
                   ['finished', t.shelf.statusFinished],
                   ['unread', t.shelf.statusUnread],
-                  ['wishlist', t.shelf.statusWishlist],
                 ] as const
               ).map(([id, label]) => (
                 <button
@@ -403,6 +420,7 @@ export const App: React.FC = () => {
                   className={`m3-chip ${statusFilter === id ? 'active' : ''}`}
                   onClick={() => setStatusFilter(id)}
                 >
+                  {id === 'favorites' && <Icon name="favorite" filled={statusFilter === 'favorites'} size={15} />}
                   {label}
                 </button>
               ))}
@@ -600,10 +618,10 @@ export const App: React.FC = () => {
           }}
           onUpdateBook={selectedFriendContext ? undefined : handleUpdateBook}
           onDeleteBook={selectedFriendContext ? undefined : handleDeleteBook}
-          onAddToWishlist={
-            selectedFriendContext ? handleAddFriendBookToWishlist : undefined
+          onCopyFriendBook={
+            selectedFriendContext ? handleCopyFriendBookToShelf : undefined
           }
-          alreadyOnWishlist={
+          alreadyInMyShelf={
             selectedFriendContext
               ? existingIsbns.has(normalizeIsbn(selectedBook.isbn))
               : false

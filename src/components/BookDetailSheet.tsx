@@ -22,8 +22,8 @@ interface BookDetailSheetProps {
   onClose: () => void;
   onUpdateBook?: (book: Book) => void;
   onDeleteBook?: (bookId: string) => void;
-  onAddToWishlist?: (book: Book) => void;
-  alreadyOnWishlist?: boolean;
+  onCopyFriendBook?: (book: Book) => void;
+  alreadyInMyShelf?: boolean;
   onSelectOtherBook?: (book: Book) => void;
 }
 
@@ -36,8 +36,8 @@ export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
   onClose,
   onUpdateBook,
   onDeleteBook,
-  onAddToWishlist,
-  alreadyOnWishlist = false,
+  onCopyFriendBook,
+  alreadyInMyShelf = false,
   onSelectOtherBook,
 }) => {
   const t = getTranslations(language);
@@ -144,7 +144,6 @@ export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
     { id: 'unread', label: t.shelf.statusUnread, icon: 'bookmark_border' },
     { id: 'reading', label: t.shelf.statusReading, icon: 'auto_stories' },
     { id: 'finished', label: t.shelf.statusFinished, icon: 'task_alt' },
-    { id: 'wishlist', label: t.shelf.statusWishlist, icon: 'favorite' },
   ];
 
   const textures: Array<{ id: SpineTexture; label: string }> = [
@@ -201,16 +200,16 @@ export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
             }}
           >
             <span>{formatText(t.bookDetail.friendReadOnly, { name: friendName })}</span>
-            {onAddToWishlist && (
+            {onCopyFriendBook && (
               <button
                 type="button"
                 className="m3-pill-btn primary"
                 style={{ padding: '7px 14px', fontSize: 12.5 }}
-                disabled={alreadyOnWishlist}
-                onClick={() => onAddToWishlist(book)}
+                disabled={alreadyInMyShelf}
+                onClick={() => onCopyFriendBook(book)}
               >
-                <Icon name={alreadyOnWishlist ? 'check' : 'favorite'} size={16} />
-                {alreadyOnWishlist ? t.bookDetail.alreadyOnWishlist : t.bookDetail.addToMyWishlist}
+                <Icon name={alreadyInMyShelf ? 'check' : 'library_add'} size={16} />
+                {alreadyInMyShelf ? t.bookDetail.alreadyInMyShelf : t.bookDetail.addToMyShelf}
               </button>
             )}
           </div>
@@ -423,26 +422,49 @@ export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
               </div>
             )}
 
-            {/* Star Rating */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: 13.5, fontWeight: 600 }}>{t.bookDetail.yourRating}</span>
-              <div style={{ display: 'flex', gap: 4 }}>
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    type="button"
-                    onClick={() => update({ rating: book.rating === star ? 0 : star })}
-                    style={{
-                      background: 'transparent',
-                      border: 'none',
-                      cursor: 'pointer',
-                      padding: 4,
-                      color: star <= book.rating ? 'var(--md-tertiary)' : 'var(--md-outline)',
-                    }}
-                  >
-                    <Icon name="star" filled={star <= book.rating} size={26} />
-                  </button>
-                ))}
+            {/* Favorite Toggle & Star Rating */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 13.5, fontWeight: 600 }}>{t.bookDetail.favoriteLabel}</span>
+                <button
+                  type="button"
+                  className={`m3-chip ${book.isFavorite ? 'active' : ''}`}
+                  onClick={() => update({ isFavorite: !book.isFavorite })}
+                  style={
+                    book.isFavorite
+                      ? {
+                          background: '#FCE0E6',
+                          color: '#A42343',
+                          borderColor: '#E598AC',
+                        }
+                      : undefined
+                  }
+                >
+                  <Icon name="favorite" filled={Boolean(book.isFavorite)} size={17} />
+                  {book.isFavorite ? t.bookDetail.isFavoriteActive : t.bookDetail.markAsFavorite}
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{ fontSize: 13.5, fontWeight: 600 }}>{t.bookDetail.yourRating}</span>
+                <div style={{ display: 'flex', gap: 4 }}>
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => update({ rating: book.rating === star ? 0 : star })}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        cursor: 'pointer',
+                        padding: 4,
+                        color: star <= book.rating ? 'var(--md-tertiary)' : 'var(--md-outline)',
+                      }}
+                    >
+                      <Icon name="star" filled={star <= book.rating} size={26} />
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           </div>

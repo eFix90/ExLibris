@@ -89,18 +89,25 @@ export const BookSpine: React.FC<BookSpineProps> = React.memo(
           />
         )}
 
-        {/* Top badge / author initial */}
+        {/* Top badge / favorite heart */}
         <div
           style={{
             paddingTop: book.spine.goldBands ? (isCompact ? 13 : 21) : isCompact ? 5 : 9,
             fontSize: isCompact ? 8 : 10,
-            color: book.spine.accentColor,
-            opacity: 0.9,
+            color:
+              book.spine.badge === 'none' && book.isFavorite
+                ? '#FF8FA3'
+                : book.spine.accentColor,
+            opacity: 0.92,
             lineHeight: 1,
             zIndex: 2,
           }}
         >
-          {book.spine.badge !== 'none' ? BADGE_SYMBOL[book.spine.badge] : ''}
+          {book.spine.badge !== 'none'
+            ? BADGE_SYMBOL[book.spine.badge]
+            : book.isFavorite
+              ? '♥'
+              : ''}
         </div>
 
         {/* Vertical Title */}

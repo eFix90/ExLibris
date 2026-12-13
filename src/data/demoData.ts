@@ -318,7 +318,7 @@ export function generateStressTestBooks(count = 500): Book[] {
     const shelf = STRESS_SHELVES[i % STRESS_SHELVES.length];
     const pages = 140 + ((i * 73) % 720);
     const isbn = `978300${String(1000000 + i).slice(0, 7)}`;
-    const statusPool: Book['readingStatus'][] = ['finished', 'unread', 'reading', 'wishlist'];
+    const statusPool: Book['readingStatus'][] = ['finished', 'unread', 'reading'];
     const status = statusPool[i % statusPool.length];
     result.push(
       makeBook(
