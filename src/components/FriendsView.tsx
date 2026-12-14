@@ -1,15 +1,21 @@
 import React, { useState } from 'react';
 import type { Book, FriendProfile, Language, UserProfile } from '../types/models';
 import { formatText, getTranslations } from '../i18n/translations';
-import { isFirebaseConfigured, lookupFriendByCodeInFirebase } from '../services/firebaseSync';
+import {
+  isFirebaseConfigured,
+  lookupFriendByCodeInFirebase,
+  syncLibraryToFirebase,
+} from '../services/firebaseSync';
 import { BookshelfView } from './BookshelfView';
 import { Icon } from './M3Expressive';
 
 interface FriendsViewProps {
   language: Language;
   profile: UserProfile;
+  books: Book[];
   friends: FriendProfile[];
   onAddFriend: (friend: FriendProfile) => void;
+  onUpdateFriend: (friend: FriendProfile) => void;
   onRemoveFriend: (uid: string) => void;
   onInspectFriendBook: (book: Book, friend: FriendProfile) => void;
 }
@@ -17,8 +23,10 @@ interface FriendsViewProps {
 export const FriendsView: React.FC<FriendsViewProps> = ({
   language,
   profile,
+  books,
   friends,
   onAddFriend,
+  onUpdateFriend,
   onRemoveFriend,
   onInspectFriendBook,
 }) => {
@@ -74,21 +82,50 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
 
     if (isFirebaseConfigured()) {
       setSearching(true);
-      const remoteFriend = await lookupFriendByCodeInFirebase(clean);
+      // Ensure our own profile & code are synced too
+      void syncLibraryToFirebase(profile, books);
+      const res = await lookupFriendByCodeInFirebase(clean);
       setSearching(false);
-      if (remoteFriend) {
-        onAddFriend(remoteFriend);
-        setStatusMsg(formatText(t.friends.friendAdded, { name: remoteFriend.displayName }));
+      if (res.status === 'found') {
+        onAddFriend(res.friend);
+        setStatusMsg(formatText(t.friends.friendAdded, { name: res.friend.displayName }));
         setCodeInput('');
+        return;
+      }
+      if (res.status === 'self') {
+        setStatusMsg(
+          language === 'de'
+            ? 'Das ist dein eigener User-Code.'
+            : 'That is your own User Code.'
+        );
+        return;
+      }
+      if (res.status === 'error') {
+        setStatusMsg(
+          language === 'de'
+            ? `Verbindungsfehler: ${res.message}`
+            : `Connection error: ${res.message}`
+        );
         return;
       }
     }
 
     setStatusMsg(
       language === 'de'
-        ? 'Kein Nutzer mit diesem User-Code gefunden. Prüfe die Schreibweise und stelle sicher, dass dein Freund online war.'
-        : 'No user found for that User Code. Double-check the code and make sure your friend has synced.'
+        ? 'Kein Nutzer mit diesem User-Code gefunden. Prüfe die Schreibweise und öffne die App kurz auf dem anderen Gerät.'
+        : 'No user found for that User Code. Double-check the code and open the app briefly on the other device.'
     );
+  };
+
+  const handleVisitFriend = async (friend: FriendProfile) => {
+    setActiveFriend(friend);
+    if (isFirebaseConfigured()) {
+      const fresh = await lookupFriendByCodeInFirebase(friend.userCode);
+      if (fresh.status === 'found') {
+        setActiveFriend(fresh.friend);
+        onUpdateFriend(fresh.friend);
+      }
+    }
   };
 
   // Visiting a friend's full personalized bookshelf
@@ -279,7 +316,7 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                 <button
                   type="button"
                   className="m3-pill-btn primary"
-                  onClick={() => setActiveFriend(friend)}
+                  onClick={() => handleVisitFriend(friend)}
                 >
                   <Icon name="shelves" size={18} />
                   {t.friends.visitShelf}

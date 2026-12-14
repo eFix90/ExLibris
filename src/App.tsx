@@ -536,8 +536,12 @@ export const App: React.FC = () => {
         <FriendsView
           language={language}
           profile={profile}
+          books={books}
           friends={friends}
           onAddFriend={(f) => setFriends((prev) => [f, ...prev])}
+          onUpdateFriend={(updated) =>
+            setFriends((prev) => prev.map((f) => (f.uid === updated.uid ? updated : f)))
+          }
           onRemoveFriend={(uid) => setFriends((prev) => prev.filter((f) => f.uid !== uid))}
           onInspectFriendBook={(book, friend) => {
             setSelectedFriendContext(friend);

@@ -1,18 +1,19 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Nutzerprofile: Lesbar für angemeldete Nutzer (für User-Code-Suche & Freunde), schreibbar nur vom Besitzer
+    // Nutzerprofile: Lesbar für angemeldete Nutzer, schreibbar nur vom Besitzer
     match /users/{userId} {
       allow read: if request.auth != null;
       allow write: if request.auth != null && request.auth.uid == userId;
 
-      // Bücherregal-Einträge: Besitzer darf alles; Freunde dürfen nicht-private Bücher lesen
+      // Bücherregal-Einträge: Besitzer darf alles; Freunde dürfen alle nicht-privaten Bücher lesen
+      // Hinweis: `isPrivate == false` muss exakt zur where('isPrivate', '==', false)-Query passen!
       match /books/{bookId} {
         allow write: if request.auth != null && request.auth.uid == userId;
         allow read: if request.auth != null && (
           request.auth.uid == userId ||
           (
-            resource.data.isPrivate != true &&
+            resource.data.isPrivate == false &&
             exists(/databases/$(database)/documents/users/$(userId)/friends/$(request.auth.uid))
           )
         );
